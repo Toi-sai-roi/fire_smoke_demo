@@ -11,10 +11,10 @@ VN = {"fire": "Lửa", "normal": "Bình thường", "smoke": "Khói"}
 SPLITS = ["train", "val", "test"]
 EXTS = (".jpg", ".jpeg", ".png")
 
-# Số ảnh theo báo cáo (Bảng 2.1), dùng để vẽ biểu đồ 1 và đối chiếu với dữ liệu thật
+# Số ảnh theo báo cáo sau khi loại trùng chéo tập (Bảng 1.2), dùng để vẽ biểu đồ 1 và đối chiếu với dữ liệu thật
 REPORT_COUNTS = {
-    "train": {"fire": 963, "normal": 681, "smoke": 698},
-    "val": {"fire": 206, "normal": 146, "smoke": 150},
+    "train": {"fire": 887, "normal": 674, "smoke": 698},
+    "val": {"fire": 194, "normal": 145, "smoke": 150},
     "test": {"fire": 207, "normal": 146, "smoke": 149},
 }
 
@@ -90,11 +90,12 @@ def render_eda():
     df.index = [VN[c] for c in df.index]
     st.bar_chart(df, horizontal=True)
     total = df.sum(axis=1)
+    n_all = int(total.sum())
     st.caption(
-        f"Tổng 3.346 ảnh. Lửa {total['Lửa']} ({total['Lửa'] / 3346:.1%}), "
-        f"Khói {total['Khói']} ({total['Khói'] / 3346:.1%}), "
-        f"Bình thường {total['Bình thường']} ({total['Bình thường'] / 3346:.1%}). "
-        "Hơi nghiêng về Lửa nhưng chưa lệch nặng; chia phân tầng và dùng Macro-F1."
+        f"Tổng {n_all} ảnh sau khi loại trùng chéo tập. Lửa {total['Lửa']} ({total['Lửa'] / n_all:.1%}), "
+        f"Khói {total['Khói']} ({total['Khói'] / n_all:.1%}), "
+        f"Bình thường {total['Bình thường']} ({total['Bình thường'] / n_all:.1%}). "
+        "Hơi nghiêng về Lửa nhưng chưa lệch nặng; dùng thêm Macro-F1."
     )
 
     # ---- Đặc trưng thị giác (mục 1.7 trong báo cáo) ----
@@ -106,7 +107,8 @@ def render_eda():
     st.subheader("Thư mục dữ liệu")
     root = st.text_input(
         "Đường dẫn tới thư mục chứa train / val / test",
-        value=os.path.join(os.path.dirname(os.path.abspath(__file__)), "data_split_clean"),
+        # value=os.path.join(os.path.dirname(os.path.abspath(__file__)), "data_split_clean"),
+        value=os.path.join(os.path.dirname(os.path.abspath(__file__)), "data_split_dedup_3250"),
     ).strip().strip('"')
     if not root:
         st.info("Nhập đường dẫn để xem các biểu đồ 2, 3, 4 (cần ảnh thật).")
@@ -131,10 +133,11 @@ def render_eda():
             real = len(files.get(f"{s}/{c}", []))
             if real != REPORT_COUNTS[s][c]:
                 diff.append(f"{s}/{c}: thật {real}, báo cáo {REPORT_COUNTS[s][c]}")
+    n_real = sum(len(v) for v in files.values())
     if diff:
         st.warning("Số ảnh khác báo cáo: " + "; ".join(diff))
     else:
-        st.success("Số ảnh khớp báo cáo (2.342 / 502 / 502).")
+        st.success("Số ảnh khớp báo cáo (Train/Val/Test: 2.259 / 489 / 502).")
 
     # ---- 2. Lưới ảnh mẫu ----
     st.subheader("2. Ảnh mẫu từng lớp")
@@ -153,7 +156,7 @@ def render_eda():
 
     # ---- 3. Màu sắc và độ sáng ----
     st.subheader("3. Màu sắc và độ sáng theo lớp")
-    n = 10**9  # dùng toàn bộ ảnh, khớp số liệu mục 1.7 trong báo cáo
+    n = 10**9  # dùng toàn bộ 3.250 ảnh trong data_split_dedup_3250 để đo EDA đồng nhất với báo cáo
     with st.spinner("Đang tính..."):
         cs = color_stats(root, n)
     if cs.empty:
@@ -175,7 +178,7 @@ def render_eda():
         st.line_chart(hdf)
         st.caption(
             "Lửa nghiêng đỏ và tối hơn, Khói gần như xám. "
-            "Ba lớp vẫn chồng lấn nhiều nên khó tách chỉ bằng màu và độ sáng."
+            "Ba lớp vẫn chồng lấn nhiều nên khó tách chỉ bằng màu và độ sáng. (2)"
         )
 
     # ---- 4. Kích thước ảnh gốc ----

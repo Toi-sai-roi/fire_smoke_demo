@@ -83,8 +83,8 @@ def show_result(probs):
 st.set_page_config(page_title="Phát hiện cháy và khói", layout="centered")
 st.title("🔥 Phát hiện cháy và khói từ hình ảnh")
 st.caption("Demo 3 mô hình học sâu: CNN tự build, MobileNetV2, YOLOv8n-cls")
-page = st.sidebar.radio("Trang", ["Nhận diện", "EDA dữ liệu"])
-if page == "EDA dữ liệu":
+page = st.sidebar.radio("Trang", ["Nhận diện", "EDA"])
+if page == "EDA":
     render_eda()
     st.stop()
     

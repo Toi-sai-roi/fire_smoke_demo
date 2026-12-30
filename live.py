@@ -12,7 +12,7 @@ MODEL_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "models", 
 VN = {"fire": "Lửa", "normal": "Bình thường", "smoke": "Khói"}
 COLOR = {"fire": (0, 0, 220), "smoke": (0, 140, 255), "normal": (0, 160, 0)}  # BGR
 CAPTURE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "captures")
-MQTT_HOST = "test.mosquitto.org"
+MQTT_HOST = "broker.hivemq.com"
 MQTT_PORT = 1883
 TOPIC_AI = "tung-fire-ml/node01/ai"  # phải trùng TOPIC_AI trong sketch.ino
 SEND_EVERY_S = 1.0  # ESP32 coi như hết báo sau 5s không nhận tin
@@ -68,11 +68,16 @@ frame_box = st.empty()
 status_box = st.empty()
 
 if run:
-    cap = cv2.VideoCapture(int(cam_index), cv2.CAP_DSHOW)
+    cap = cv2.VideoCapture(int(cam_index), cv2.CAP_MSMF)
     if not cap.isOpened():
         st.error("Không mở được camera. Đóng app khác đang dùng camera (tab app.py cũ, Zalo, Teams...) rồi thử lại, "
                  "hoặc đổi số thứ tự camera ở thanh bên.")
         st.stop()
+    for _ in range(30):
+        ok, _f = cap.read()
+        if ok:
+            break
+        time.sleep(0.1)
 
     history = deque(maxlen=window)
     label, conf = None, 0.0
@@ -80,7 +85,11 @@ if run:
     last_pub = 0.0
     try:
         while True:
-            ok, frame = cap.read()
+            for _ in range(30):
+                ok, frame = cap.read()
+                if ok:
+                    break
+                time.sleep(0.1)
             if not ok:
                 st.warning("Không đọc được hình từ camera.")
                 break
@@ -117,7 +126,9 @@ if run:
                 cv2.rectangle(frame, (0, 0), (frame.shape[1], 40), COLOR[label], -1)
                 cv2.putText(frame, f"{label.upper()} {conf:.0%}", (10, 28),
                             cv2.FONT_HERSHEY_SIMPLEX, 0.9, (255, 255, 255), 2)
-            frame_box.image(frame, channels="BGR", use_container_width=True)
+            ok_jpg, buf = cv2.imencode(".jpg", frame)
+            if ok_jpg:
+                frame_box.image(buf.tobytes(), width="stretch")
     finally:
         if client is not None:
             client.publish(TOPIC_AI, "normal")  # tắt camera thì xoá báo động bên ESP32
